@@ -371,14 +371,15 @@ const hush=()=>{try{speechSynthesis.cancel()}catch(e){}};
 
 /* ===== 記録 ===== */
 const GK=KEY+'-gas',GQ=KEY+'-gasq';
-const GAS_DEFAULT='';
+const GAS_DEFAULT='https://script.google.com/macros/s/AKfycbzlv27p7jFXjIb8-SVXEqWDJdNER1pnPWxwuHC0V5xSxR3-2MQLKacX_4r1J3J3JzGq/exec';
+const GAS_KEY='OkTNqCQ7kItkQjwV';
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const Gas={url:'',q:[],busy:false,
  init(){try{this.url=localStorage.getItem(GK)||GAS_DEFAULT;this.q=JSON.parse(localStorage.getItem(GQ)||'[]')}catch(e){}
   const m=new URLSearchParams(location.search).get('gas');if(m&&/^https:\/\/script\.google\.com\//.test(m)){this.set(m);try{history.replaceState(null,'',location.pathname)}catch(e){}}this.flush()},
  set(u){this.url=u;try{localStorage.setItem(GK,u)}catch(e){}},
  keep(){try{localStorage.setItem(GQ,JSON.stringify(this.q.slice(-500)))}catch(e){}},
- flush(){if(!this.url||this.busy||!this.q.length)return;this.busy=true;const n=this.q.length,body=JSON.stringify({app:'歴史の復習',head:['日時','アプリ','単元','区分','項目','結果','送信ID'],rows:this.q.slice(0,n)});
+ flush(){if(!this.url||this.busy||!this.q.length)return;this.busy=true;const n=this.q.length,body=JSON.stringify({app:'歴史の復習',key:GAS_KEY,head:['日時','アプリ','単元','区分','項目','結果','送信ID'],rows:this.q.slice(0,n)});
   fetch(this.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body,keepalive:body.length<60000}).then(()=>{this.q.splice(0,n);this.keep();this.busy=false;if(this.q.length)this.flush()}).catch(()=>{this.busy=false})}};
 let PARENT=false,CUR=null;
 const stamp=()=>{const x=new Date();return`${x.getFullYear()}/${x.getMonth()+1}/${x.getDate()} ${x.getHours()}:${String(x.getMinutes()).padStart(2,'0')}`};
