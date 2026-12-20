@@ -45,11 +45,75 @@ A〜C（教科書 p.43 まで）は、ワークを解かず、教科書の内容
 「なぜ？」の問いは、中世ではワークの「〜の語句を使って書きなさい」の問題と同じ内容にしてあります。
 週末のプリント（語句＋「なぜ」の文）、写真採点、記録、保護者モード、計画ページは「地理の復習」と同じです。
 
-## 設定（地理と同じ方法）
+## スプレッドシートへの記録
 
-- スプレッドシートへの自動送信：「記録・保護者」→ Apps Script のURL。アプリ名は「歴史の復習」で送られます。区分に「ワーク」が加わります。
-- 写真採点：地理用の Worker と同じものが使えます（`ALLOW_ORIGIN` にこのアプリの公開アドレスを足してください）。
-- 「写真で見る」は Wikipedia から写真を読みこみます。通信できないときは出ません。
+記録先：Googleドライブ「拓真 学習記録」フォルダの **拓真 歴史 学習記録**
+
+| シート | 中身 |
+|---|---|
+| 学習記録 | アプリから1行ずつ入る（日時・アプリ・ステージ・区分・項目・結果・受信日時・送信ID） |
+| 日報 | 日ごとの記録の数、やったステージ、クリアしたステージ、問題の1回目の正解、なぜ？（紙に1文）、プリントの○×と×の語、ワーク |
+| ステージ別 | ステージごとの記録の数、最後に取り組んだ日時、問題の1回目の正解、クリア、ワーク（最新） |
+| 復習リスト | ×・△・ワークのまちがいを、回数の多い順に |
+
+### 設定のしかた（1回だけ）
+
+1. 拓真 歴史 学習記録を開き、拡張機能 → Apps Script
+2. 中身を全部消して、下のコードを貼り付けて保存
+3. デプロイ → 新しいデプロイ → 種類「ウェブアプリ」、実行ユーザー「自分」、アクセス「全員」
+4. 表示されたURL（…/exec）を、index.html の `GAS_DEFAULT=''` の '' の中に書きこむ。こうすると、どの端末も開くだけでつながります
+
+- 同じ記録が2回届いても、送信IDで見分けて1回だけ入ります
+- 通信できないときの記録は端末にためて、次につながったときに送ります
+- 保護者モードの間は送りません
+- 写真採点は、地理用の Worker と同じものが使えます（`ALLOW_ORIGIN` にこのアプリの公開アドレスを足してください）
+- 「写真で見る」は Wikipedia から写真を読みこみます。通信できないときは出ません
+
+```js
+// 拓真 歴史 学習記録：アプリ「歴史の復習」からの記録を受け取る
+// 「学習記録」シートに1行ずつ入ります。「日報」「ステージ別」「復習リスト」は式で自動集計されます。
+const SHEET = '学習記録';
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const d = JSON.parse(e.postData.contents);
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEET);
+    const last = sh.getLastRow();
+    const seen = new Set();
+    if (last > 1) {
+      const start = Math.max(2, last - 2999);
+      sh.getRange(start, 8, last - start + 1, 1).getValues().forEach(r => { if (r[0]) seen.add(String(r[0])); });
+    }
+    const now = new Date();
+    const out = [];
+    (d.rows || []).forEach(r => {
+      const id = String(r[6] || ('x' + now.getTime() + Math.random().toString(36).slice(2, 7)));
+      if (seen.has(id)) return;          // 同じ記録が2回届いたときは入れない
+      seen.add(id);
+      out.push([toDate(r[0]), r[1], r[2], r[3], r[4], r[5], now, id]);
+    });
+    if (out.length) sh.getRange(sh.getLastRow() + 1, 1, out.length, 8).setValues(out);
+    return ContentService.createTextOutput('ok ' + out.length);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// アプリの日時「2026/12/21 9:05」を、日本時間の日時に直す
+function toDate(s) {
+  const m = String(s).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2}) (\d{1,2}):(\d{2})/);
+  if (!m) return s;
+  const p = n => String(n).padStart(2, '0');
+  return new Date(`${m[1]}-${p(m[2])}-${p(m[3])}T${p(m[4])}:${m[5]}:00+09:00`);
+}
+
+// ブラウザでURLを開いたときの確認用
+function doGet() {
+  return ContentService.createTextOutput('歴史の復習：受け取りの準備ができています');
+}
+```
 
 ## 使っているもの
 
