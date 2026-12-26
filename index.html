@@ -316,6 +316,9 @@ table.pl{border-collapse:collapse;width:100%;font-size:13.5px}table.pl th,table.
 .qpend{position:sticky;top:6px;z-index:30;margin:14px 0;padding:14px 16px;border-radius:16px;background:#fff3cd;border:3px solid #ff9f1c;color:#5a3a00;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:16px;line-height:1.5}
 .qpend>b{font-size:18px;width:100%}.qpend .btn{margin-left:auto}.qpend[hidden]{display:none}
 .qnote{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff3cd;color:#5a3a00;font-weight:700;border:2px solid #ff9f1c}
+.scbg{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:14px}
+.scbox{background:#fff;border-radius:18px;max-width:460px;width:100%;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:16px;line-height:1.6;color:#222}
+.scbox .sct{font-size:19px;display:block;margin-bottom:6px}.scbox .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.scbox .scl{margin:4px 0 8px;padding-left:4px;list-style:none}.scbox .scl li{padding:3px 0;font-weight:700}
 </style></head><body>
 <canvas id="fx"></canvas><div id="app"></div>
 <script>// https://d3js.org/d3-array/ v3.2.5 Copyright 2010-2026 Mike Bostock
@@ -386,7 +389,7 @@ const Gas={url:'',q:[],busy:false,
   fetch(this.url,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body,keepalive:body.length<60000}).then(()=>{this.q.splice(0,n);this.keep();this.busy=false;if(this.q.length)this.flush()}).catch(()=>{this.busy=false})}};
 let PARENT=false,CUR=null;
 const stamp=()=>{const x=new Date();return`${x.getFullYear()}/${x.getMonth()+1}/${x.getDate()} ${x.getHours()}:${String(x.getMinutes()).padStart(2,'0')}`};
-function rec(kind,item,res){if(PARENT)return;const st=CUR?('歴史:'+CUR.no+' '+CUR.t):'歴史';const row=[stamp(),'歴史の復習',st,kind,item,res];S.log.push(row);if(S.log.length>1500)S.log.splice(0,S.log.length-1500);save();Gas.q.push(row.concat(rid()));Gas.keep();Gas.flush()}
+function rec(kind,item,res){if(PARENT)return;if(CUR&&kind!=='自分で確かめ'&&kind!=='ステージ')TOUCH=true;const st=CUR?('歴史:'+CUR.no+' '+CUR.t):'歴史';const row=[stamp(),'歴史の復習',st,kind,item,res];S.log.push(row);if(S.log.length>1500)S.log.splice(0,S.log.length-1500);save();Gas.q.push(row.concat(rid()));Gas.keep();Gas.flush()}
 
 /* ===== 紙ふぶき ===== */
 const FX=[];
@@ -1668,11 +1671,33 @@ function sheetPage(){hush();CUR=null;const P=pendSheets(),D=STAGES.filter(s=>s.w
  <section class="blk"><div class="body">${P.length?`<p class="lead">たまっているプリントは <b>${P.length}枚</b>。① まとめて印刷 → ② 何も見ないで書く → ③ 下で1枚ずつ写真をとって採点（写真採点が未設定なら、答えを見て自分で丸つけ）。</p><div class="row"><button class="btn" data-psel>🖨 ${P.length}枚をまとめて印刷</button></div>`:'<p class="lead">今、たまっているプリントはないよ。アプリでステージを終えると、ここに入る。</p>'}${D.length?`<p class="lead">すんだプリント：${D.map(s=>s.no).join('、')}</p>`:''}</div></section>
  ${P.map(s=>`<section class="blk write"><h3><span class="tag">${s.no}</span>${s.t}</h3><div class="body" id="sh_${s.id}"></div></section>`).join('')}</main>`;
  P.forEach(s=>W.write($('#sh_'+s.id),wrItems(s),()=>mark(s,'write'),s.id));scrollTo(0,0)}
-let PEND=0;
-function qPend(n){PEND=n;const e=$('#qpend');if(e){e.hidden=!n;e.innerHTML=n?`<b>⚠️ 問題が、まだ終わっていない</b><span>もう一度の問題が <b>${n} 問</b> のこっている。全部 ○ にしないと、ステージクリアにならない。</span><button class="btn" data-qback>問題へもどる ▲</button>`:''}if(CUR)refreshStage(CUR)}
+let PEND=0,REVEAL=false,TOUCH=false;
+function qPend(n){PEND=n;const e=$('#qpend');if(e){e.hidden=!(n&&REVEAL);e.innerHTML=n?`<b>⚠️ 問題が、まだ終わっていない</b><span>もう一度の問題が <b>${n} 問</b> のこっている。全部 ○ にしないと、ステージクリアにならない。</span><button class="btn" data-qback>問題へもどる ▲</button>`:''}if(CUR)refreshStage(CUR)}
 document.addEventListener('click',e=>{if(e.target.closest('[data-qback]')){const q=$('#blkq');if(q)q.closest('.blk').scrollIntoView({behavior:'smooth',block:'start'})}});
+
+/* ===== ステージを出るとき：やることが全部 ✅ か、自分で確かめる ===== */
+function leftList(s){const B=blocksOf(s);return need(s).filter(k=>!dn(s,k)).map(k=>k==='quiz'?'問題'+(PEND?`（もう一度の問題 ${PEND} 問）`:''):k==='why'?'なぜ？':k==='write'?'書くミッション（プリント）':plain(B[+k.slice(1)][1]))}
+function selfCheck(s,go){const m=el('div','scbg');m.innerHTML=`<div class="scbox"><b class="sct">ちょっと待って。このステージ、終わった？</b>
+ <p>画面のいちばん下の「このステージのやること」を<b>自分の目で</b>見てから答えよう。</p>
+ <div class="row"><button class="btn ghost" data-sclook>やることを見に行く ▼</button></div>
+ <div class="row"><button class="btn" data-sca="all">全部 ✅ になっている</button><button class="btn" data-sca="left">まだ ⬜ がある</button></div><div class="scres"></div></div>`;
+ document.body.appendChild(m);
+ m.addEventListener('click',e=>{const t=e.target;
+  if(t.dataset.sclook!=null){m.remove();const d=$('#todo');if(d)d.closest('.blk').scrollIntoView({behavior:'smooth',block:'center'});return}
+  if(t.dataset.sca){const said=t.dataset.sca,done=complete(s),left=leftList(s),ok=(said==='all')===done;
+   $$('[data-sca],[data-sclook]',m).forEach(b=>b.disabled=true);
+   rec('自分で確かめ',said==='all'?'「全部 ✅」と答えた':'「まだある」と答えた',ok?'○':'× 本当は'+(done?'全部 ✅':'のこり '+left.length+' こ'));
+   REVEAL=true;qPend(PEND);
+   const r=$('.scres',m),lst=left.length?'<ul class="scl">'+left.map(x=>'<li>⬜ '+x+'</li>').join('')+'</ul>':'';
+   if(done){ok?(Snd.fan(),burst(30)):Snd.ok();r.innerHTML=`<p class="${ok?'ok':''}"><b>${ok?'○ そのとおり。ちゃんと確かめられた！':'じつは全部 ✅ だった。'}</b>このステージはクリアしている。</p><div class="row"><button class="btn" data-scgo>すすむ ▶</button></div>`}
+   else{ok?Snd.ok():Snd.ng();r.innerHTML=`<p><b class="${ok?'ok':'ng'}">${ok?'○ そのとおり。よく確かめた。':'× まだのこっている。'}</b> のこっているのは：</p>${lst}<div class="row"><button class="btn" data-scdo>のこりをやる</button><button class="btn ghost" data-scgo>あとでやる ▶</button></div>`}
+   return}
+  if(t.dataset.scgo!=null){m.remove();go();return}
+  if(t.dataset.scdo!=null){m.remove();const k=need(s).find(k=>!dn(s,k)),sel=k==='quiz'?'#blkq':k==='why'?'#blky':k==='write'?'#blkw':'#blk'+k.slice(1),h=$(sel);if(h)h.closest('.blk').scrollIntoView({behavior:'smooth',block:'start'});return}})}
+document.addEventListener('click',e=>{if(!CUR||PARENT||!TOUCH||!$('#todo'))return;const b=e.target.closest('[data-home],[data-st]');if(!b||b.closest('.scbg'))return;
+ e.preventDefault();e.stopImmediatePropagation();const s=CUR,go=()=>{TOUCH=false;b.click()};selfCheck(s,go)},true);
 function refreshStage(s){if(!CUR||CUR.id!==s.id)return;const p=prog(s);const b=$('#stbar i');if(b)b.style.width=(100*p[0]/p[1])+'%';$$('.blk').forEach(x=>{const k=x.dataset.k;if(k)x.classList.toggle('dn',dn(s,k))});const cl=$('#todo');if(cl)cl.innerHTML=todoHTML(s)}
-const todoHTML=s=>{const B=blocksOf(s);return need(s).map(k=>{const t=k==='quiz'?'問題'+(PEND&&!dn(s,'quiz')?`<b class="ng">（もう一度の問題が ${PEND} 問のこっている）</b>`:''):k==='why'?'なぜ？（動かす → つなぐ → 紙に1文）':k==='write'?'書くミッション（プリント）':B[+k.slice(1)][1];return`<li class="${dn(s,k)?'dn':''}">${dn(s,k)?'✅':'⬜'} ${t}</li>`}).join('')+(complete(s)?'<li class="fin">🎉 このステージはクリア！</li>':'')};
+const todoHTML=s=>{const B=blocksOf(s);return need(s).map(k=>{const t=k==='quiz'?'問題'+(REVEAL&&PEND&&!dn(s,'quiz')?`<b class="ng">（もう一度の問題が ${PEND} 問のこっている）</b>`:''):k==='why'?'なぜ？（動かす → つなぐ → 紙に1文）':k==='write'?'書くミッション（プリント）':B[+k.slice(1)][1];return`<li class="${dn(s,k)?'dn':''}">${dn(s,k)?'✅':'⬜'} ${t}</li>`}).join('')+(complete(s)?'<li class="fin">🎉 このステージはクリア！</li>':'')};
 function openStage(id){hush();const s=STAGES.find(x=>x.id===id);if(!s)return home();CUR=s;const B=blocksOf(s),w=WORLDS[s.w],i=STAGES.indexOf(s),nx=STAGES[i+1];
  $('#app').innerHTML=`<div class="sthead" style="--wc:${w[3]}"><button class="back" data-home>◀ もどる</button><div><small>${w[1]}　${s.no}　教科書 ${/^\d/.test(s.p)?'p.':''}${s.p}</small><b>${s.t}</b></div><div class="bar" id="stbar"><i></i></div></div>
  ${PARENT?'<div class="pbanner">保護者モード：記録は残りません。</div>':''}
@@ -1685,7 +1710,7 @@ function openStage(id){hush();const s=STAGES.find(x=>x.id===id);if(!s)return hom
  <section class="blk todo"><h3>このステージのやること</h3><ul id="todo"></ul><div class="row"><button class="btn ghost" data-home>◀ ステージ一覧へ</button>${nx?`<button class="btn" data-st="${nx.id}">つぎ：${nx.no} ${nx.t} ▶</button>`:''}</div></section></main>`;
  B.forEach((b,k)=>{const h=$('#blk'+k),done=()=>mark(s,'g'+k);try{
   renderBlock(h,b,done,s)}catch(e){console.error(b[0],b[1],e);h.innerHTML='<p class="ng">（この部分を表示できませんでした）</p>'}});
- PEND=0;W.quiz($('#blkq'),liteQ(s),()=>mark(s,'quiz'),s.t,s.id,dn(s,'quiz')?[]:liteQ(s).filter(q=>S.wrong[s.id+':'+plain(q[0]).slice(0,30)]));if($('#blkw'))W.write($('#blkw'),wrItems(s),()=>mark(s,'write'),s.id);if(s.why)W.why($('#blky'),s,()=>mark(s,'why'));if(s.wk)W.work($('#blkk'),s);
+ PEND=0;REVEAL=false;TOUCH=false;W.quiz($('#blkq'),liteQ(s),()=>mark(s,'quiz'),s.t,s.id,dn(s,'quiz')?[]:liteQ(s).filter(q=>S.wrong[s.id+':'+plain(q[0]).slice(0,30)]));if($('#blkw'))W.write($('#blkw'),wrItems(s),()=>mark(s,'write'),s.id);if(s.why)W.why($('#blky'),s,()=>mark(s,'why'));if(s.wk)W.work($('#blkk'),s);
  refreshStage(s);scrollTo(0,0)}
 
 function review(){CUR=null;const qs=[];STAGES.forEach(s=>s.q.forEach(q=>{if(S.wrong[s.id+':'+plain(q[0]).slice(0,30)]){const c=q.slice(0,6);c[6]=s.id;qs.push(c)}}));
