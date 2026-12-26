@@ -313,6 +313,9 @@ table.pl{border-collapse:collapse;width:100%;font-size:13.5px}table.pl th,table.
 .nmc{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;font-size:15px;position:relative}.nmc .em{font-size:26px}.nmt{flex:1;display:flex;flex-direction:column;gap:4px}.nms{line-height:1.5}
 .nmn{align-self:flex-start;background:#eef1f3;color:#8a96a0;border:2px dashed #b9c2c9;border-radius:8px;padding:1px 12px;font-size:16px}.nmc.seen{border-color:#2f6fbf}.nmc.named .nmn{background:#ffd23f;color:#3a1d12;border:2px solid #b98a1e}.nmc.cur{border-color:#d8452a;box-shadow:0 0 0 4px rgba(216,69,42,.2)}
 .nmbox{margin:0 auto;width:60%;text-align:center;background:#b8432f;color:#fff;font-weight:800;border-radius:10px;padding:8px;font-size:17px}.nmbox.b{background:#274a78}.nmpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.nmpair .nmc{flex-direction:column;align-items:flex-start}.nma{font-style:normal;font-size:24px;line-height:1}
+.qpend{position:sticky;top:6px;z-index:30;margin:14px 0;padding:14px 16px;border-radius:16px;background:#fff3cd;border:3px solid #ff9f1c;color:#5a3a00;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:16px;line-height:1.5}
+.qpend>b{font-size:18px;width:100%}.qpend .btn{margin-left:auto}.qpend[hidden]{display:none}
+.qnote{margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#fff3cd;color:#5a3a00;font-weight:700;border:2px solid #ff9f1c}
 </style></head><body>
 <canvas id="fx"></canvas><div id="app"></div>
 <script>// https://d3js.org/d3-array/ v3.2.5 Copyright 2010-2026 Mike Bostock
@@ -606,20 +609,22 @@ W.kanji=(host,list,done,name)=>{
   if(b.dataset.ok==='1'){Snd.ok();info.innerHTML=`<b class="ok">○ ${b.textContent}</b> ${mk(Q[0][4]||'')}`;Q.shift();lock=true;setTimeout(()=>{lock=false;show()},900)}else{miss++;Snd.ng();b.disabled=true;b.classList.add('ngd');info.innerHTML=`<b class="ng">×</b> よく見て。${mk(Q[0][4]||'')}`}});start()};
 
 /* --- 問題 --- */
-W.quiz=(host,qs,done,name,key)=>{
+W.quiz=(host,qs,done,name,key,resume)=>{const main=Array.isArray(resume),pend=n=>{if(main)qPend(n)};
  host.innerHTML=`<div class="qdots"></div><div class="qbox"></div>`;const box=$('.qbox',host),dots=$('.qdots',host);let Q,i,first,score,retry,round;
  const draw=()=>{dots.innerHTML=Q.map((q,k)=>`<i class="${k<i?(q._ok?'g':'r'):k===i?'c':''}"></i>`).join('');
   if(i>=Q.length){const again=Q.filter(q=>!q._ok);
-   if(again.length){box.innerHTML=`<div class="qres"><b>${round===1?score+' / '+Q.length+' 問 1回で正解':'あと少し'}</b><p>まちがえた ${again.length} 問を、もう一度やってみよう。</p><button class="btn" data-rt>もう一度の問題へ ▶</button></div>`;retry=again;return}
-   box.innerHTML=`<div class="qres"><b>全部できた！ 🎉</b><p>1回目で正解：${score} / ${first} 問</p><button class="btn sm ghost" data-re>はじめからもう一度</button></div>`;Snd.fan();burst();if(key&&key!=='rev'&&!PARENT){const p=S.q[key];S.q[key]={best:Math.max(score,p?p.best:0),of:first,n:(p?p.n:0)+1};save()}done&&done();return}
+   if(again.length){box.innerHTML=`<div class="qres"><b>${round===1?score+' / '+Q.length+' 問 1回で正解':'あと少し'}</b><p>まちがえた ${again.length} 問を、もう一度やってみよう。</p><button class="btn" data-rt>もう一度の問題へ ▶</button></div>`;retry=again;pend(again.length);return}
+   box.innerHTML=`<div class="qres"><b>全部できた！ 🎉</b><p>${score===null?'前にまちがえた問題を、全部 ○ にした。':'1回目で正解：'+score+' / '+first+' 問'}</p><button class="btn sm ghost" data-re>はじめからもう一度</button></div>`;Snd.fan();burst();if(key&&key!=='rev'&&!PARENT){const p=S.q[key];S.q[key]={best:Math.max(score||0,p?p.best:0),of:first,n:(p?p.n:0)+1};save()}pend(0);done&&done();return}
   const q=Q[i],opts=shuffle(q[1].map((t,k)=>[t,k===q[2]]));q._try=0;
-  box.innerHTML=`<div class="qhead"><span>問題 ${i+1} / ${Q.length}</span>${sayBtn(q[0])}</div><div class="q">${mk(q[0])}</div>${q[5]?`<img class="zoom qimg" src="img/${q[5]}.jpg" alt="">`:''}<div class="opts">${opts.map(o=>`<button class="opt" data-ok="${o[1]?1:0}">${mk(o[0])}</button>`).join('')}</div><div class="info"></div>`};
- const start=()=>{Q=qs.map(q=>q.slice());Q.forEach(q=>q._ok=false);first=Q.length;i=0;score=0;round=1;draw()};
+  box.innerHTML=`<div class="qhead"><span>${round>1?'もう一度の問題 ':'問題 '}${i+1} / ${Q.length}</span>${sayBtn(q[0])}</div><div class="q">${mk(q[0])}</div>${q[5]?`<img class="zoom qimg" src="img/${q[5]}.jpg" alt="">`:''}<div class="opts">${opts.map(o=>`<button class="opt" data-ok="${o[1]?1:0}">${mk(o[0])}</button>`).join('')}</div><div class="info"></div>`};
+ const start=rs=>{if(rs&&rs.length){Q=rs.map(q=>{const c=q.slice();c._ok=false;return c});first=qs.length;i=0;score=null;round=2;pend(Q.length);
+   box.innerHTML='';draw();box.insertAdjacentHTML('afterbegin',`<div class="qnote">前にまちがえた ${Q.length} 問が、まだのこっている。ここから全部 ○ にすると、問題クリア。</div>`);return}
+  Q=qs.map(q=>q.slice());Q.forEach(q=>q._ok=false);first=Q.length;i=0;score=0;round=1;draw()};
  host.addEventListener('click',e=>{const t=e.target;if(t.dataset.re!=null){start();return}if(t.dataset.rt!=null){Q=retry.map(q=>{q._ok=false;return q});i=0;round++;draw();return}if(t.dataset.nx!=null){i++;draw();return}
   const b=t.closest('.opt');if(!b||b.disabled)return;const q=Q[i],info=$('.info',box);
-  if(b.dataset.ok==='1'){const f=q._try===0;q._ok=f;if(f&&round===1)score++;f?Snd.ok():Snd.blip();b.classList.add('okd');$$('.opt',box).forEach(x=>x.disabled=true);if(round===1)rec('問題',plain(q[0]).slice(0,40),f?'○':'×');if(key&&!PARENT){const wk=(q[6]||key)+':'+plain(q[0]).slice(0,30);if(f)delete S.wrong[wk];else S.wrong[wk]=(S.wrong[wk]||0)+1;save()}
+  if(b.dataset.ok==='1'){const f=q._try===0;q._ok=f;if(f&&round===1)score++;f?Snd.ok():Snd.blip();b.classList.add('okd');$$('.opt',box).forEach(x=>x.disabled=true);if(round===1)rec('問題',plain(q[0]).slice(0,40),f?'○':'×');else if(main)rec('もう一度の問題',plain(q[0]).slice(0,40),f?'○':'×');if(key&&!PARENT){const wk=(q[6]||key)+':'+plain(q[0]).slice(0,30);if(f)delete S.wrong[wk];else S.wrong[wk]=(S.wrong[wk]||0)+1;save()}
    info.innerHTML=`<b class="ok">${f?'○ 正解！':'○ そのとおり'}</b> ${mk(q[3]||'')}<div class="row"><button class="btn" data-nx>つぎへ ▶</button></div>`}
-  else{q._try++;Snd.ng();b.disabled=true;b.classList.add('ngd');info.innerHTML=`<b class="ng">×</b> ${q[4]?'ヒント：'+mk(q[4]):'もう一度えらぼう。'}`}});start()};
+  else{q._try++;Snd.ng();b.disabled=true;b.classList.add('ngd');info.innerHTML=`<b class="ng">×</b> ${q[4]?'ヒント：'+mk(q[4]):'もう一度えらぼう。'}`}});start(resume)};
 
 /* --- 書くミッション（プリントに書く → 写真で採点） --- */
 const AIK=KEY+'-ai';let AI={url:'',pass:''};try{Object.assign(AI,JSON.parse(localStorage.getItem(AIK)||'{}'))}catch(e){}
@@ -1663,20 +1668,24 @@ function sheetPage(){hush();CUR=null;const P=pendSheets(),D=STAGES.filter(s=>s.w
  <section class="blk"><div class="body">${P.length?`<p class="lead">たまっているプリントは <b>${P.length}枚</b>。① まとめて印刷 → ② 何も見ないで書く → ③ 下で1枚ずつ写真をとって採点（写真採点が未設定なら、答えを見て自分で丸つけ）。</p><div class="row"><button class="btn" data-psel>🖨 ${P.length}枚をまとめて印刷</button></div>`:'<p class="lead">今、たまっているプリントはないよ。アプリでステージを終えると、ここに入る。</p>'}${D.length?`<p class="lead">すんだプリント：${D.map(s=>s.no).join('、')}</p>`:''}</div></section>
  ${P.map(s=>`<section class="blk write"><h3><span class="tag">${s.no}</span>${s.t}</h3><div class="body" id="sh_${s.id}"></div></section>`).join('')}</main>`;
  P.forEach(s=>W.write($('#sh_'+s.id),wrItems(s),()=>mark(s,'write'),s.id));scrollTo(0,0)}
+let PEND=0;
+function qPend(n){PEND=n;const e=$('#qpend');if(e){e.hidden=!n;e.innerHTML=n?`<b>⚠️ 問題が、まだ終わっていない</b><span>もう一度の問題が <b>${n} 問</b> のこっている。全部 ○ にしないと、ステージクリアにならない。</span><button class="btn" data-qback>問題へもどる ▲</button>`:''}if(CUR)refreshStage(CUR)}
+document.addEventListener('click',e=>{if(e.target.closest('[data-qback]')){const q=$('#blkq');if(q)q.closest('.blk').scrollIntoView({behavior:'smooth',block:'start'})}});
 function refreshStage(s){if(!CUR||CUR.id!==s.id)return;const p=prog(s);const b=$('#stbar i');if(b)b.style.width=(100*p[0]/p[1])+'%';$$('.blk').forEach(x=>{const k=x.dataset.k;if(k)x.classList.toggle('dn',dn(s,k))});const cl=$('#todo');if(cl)cl.innerHTML=todoHTML(s)}
-const todoHTML=s=>{const B=blocksOf(s);return need(s).map(k=>{const t=k==='quiz'?'問題':k==='why'?'なぜ？（動かす → つなぐ → 紙に1文）':k==='write'?'書くミッション（プリント）':B[+k.slice(1)][1];return`<li class="${dn(s,k)?'dn':''}">${dn(s,k)?'✅':'⬜'} ${t}</li>`}).join('')+(complete(s)?'<li class="fin">🎉 このステージはクリア！</li>':'')};
+const todoHTML=s=>{const B=blocksOf(s);return need(s).map(k=>{const t=k==='quiz'?'問題'+(PEND&&!dn(s,'quiz')?`<b class="ng">（もう一度の問題が ${PEND} 問のこっている）</b>`:''):k==='why'?'なぜ？（動かす → つなぐ → 紙に1文）':k==='write'?'書くミッション（プリント）':B[+k.slice(1)][1];return`<li class="${dn(s,k)?'dn':''}">${dn(s,k)?'✅':'⬜'} ${t}</li>`}).join('')+(complete(s)?'<li class="fin">🎉 このステージはクリア！</li>':'')};
 function openStage(id){hush();const s=STAGES.find(x=>x.id===id);if(!s)return home();CUR=s;const B=blocksOf(s),w=WORLDS[s.w],i=STAGES.indexOf(s),nx=STAGES[i+1];
  $('#app').innerHTML=`<div class="sthead" style="--wc:${w[3]}"><button class="back" data-home>◀ もどる</button><div><small>${w[1]}　${s.no}　教科書 ${/^\d/.test(s.p)?'p.':''}${s.p}</small><b>${s.t}</b></div><div class="bar" id="stbar"><i></i></div></div>
  ${PARENT?'<div class="pbanner">保護者モード：記録は残りません。</div>':''}
  <main class="stage-main" style="--wc:${w[3]}">${B.map((b,k)=>{const tg=b[0]==='x'?(b[4]==='game'?['ゲーム','game']:['見る・さわる','see']):TAG[b[0]],g=isGame(b);return`<section class="blk ${tg[1]}" ${g?`data-k="g${k}"`:''}><h3><span class="n">${k+1}</span><span class="tag">${tg[0]}</span>${mk(b[1]==null?'':(b[0]==='fig'?'教科書の図':b[1]))}<span class="chk">✓</span></h3><div class="body" id="blk${k}"></div></section>`}).join('')}
  <section class="blk quiz" data-k="quiz"><h3><span class="n">${B.length+1}</span><span class="tag">問題</span>たしかめの問題（${liteQ(s).length}問）<span class="chk">✓</span></h3><div class="body" id="blkq"></div>${s.lite?'<div class="body more"><button class="btn sm ghost" data-moreq>もっと問題をやる（やりたい人だけ）</button><div id="blkq2"></div></div>':''}</section>
+ <div id="qpend" class="qpend" hidden></div>
  ${s.why?`<section class="blk why" data-k="why"><h3><span class="n">${B.length+2}</span><span class="tag">なぜ？</span>動かす → つなぐ → 1文を紙に書く<span class="chk">✓</span></h3><div class="body" id="blky"></div></section>`:''}
  ${s.why?`<section class="blk"><div class="body"><p class="lead">🖨 このステージのプリントは、週末にまとめてやる。ホームの「週末のプリント」に入っているよ。</p></div></section>`:`<section class="blk write" data-k="write"><h3><span class="n">${B.length+2}</span><span class="tag">書く</span>書くミッション（プリントとえんぴつ）<span class="chk">✓</span></h3><div class="body" id="blkw"></div></section>`}
  ${s.wk?`<section class="blk work"><h3><span class="n">紙</span><span class="tag">ワーク</span>ワークで力だめし（週末にまとめてもよい）<span class="chk">✓</span></h3><div class="body" id="blkk"></div></section>`:''}
  <section class="blk todo"><h3>このステージのやること</h3><ul id="todo"></ul><div class="row"><button class="btn ghost" data-home>◀ ステージ一覧へ</button>${nx?`<button class="btn" data-st="${nx.id}">つぎ：${nx.no} ${nx.t} ▶</button>`:''}</div></section></main>`;
  B.forEach((b,k)=>{const h=$('#blk'+k),done=()=>mark(s,'g'+k);try{
   renderBlock(h,b,done,s)}catch(e){console.error(b[0],b[1],e);h.innerHTML='<p class="ng">（この部分を表示できませんでした）</p>'}});
- W.quiz($('#blkq'),liteQ(s),()=>mark(s,'quiz'),s.t,s.id);if($('#blkw'))W.write($('#blkw'),wrItems(s),()=>mark(s,'write'),s.id);if(s.why)W.why($('#blky'),s,()=>mark(s,'why'));if(s.wk)W.work($('#blkk'),s);
+ PEND=0;W.quiz($('#blkq'),liteQ(s),()=>mark(s,'quiz'),s.t,s.id,dn(s,'quiz')?[]:liteQ(s).filter(q=>S.wrong[s.id+':'+plain(q[0]).slice(0,30)]));if($('#blkw'))W.write($('#blkw'),wrItems(s),()=>mark(s,'write'),s.id);if(s.why)W.why($('#blky'),s,()=>mark(s,'why'));if(s.wk)W.work($('#blkk'),s);
  refreshStage(s);scrollTo(0,0)}
 
 function review(){CUR=null;const qs=[];STAGES.forEach(s=>s.q.forEach(q=>{if(S.wrong[s.id+':'+plain(q[0]).slice(0,30)]){const c=q.slice(0,6);c[6]=s.id;qs.push(c)}}));
